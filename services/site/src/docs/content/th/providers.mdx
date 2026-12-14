@@ -386,6 +386,9 @@ az login --tenant TENANT_ID
 az account set --subscription NAME_OR_ID
 ```
 
+หากต้องการให้ผู้ใช้ลงชื่อเข้าใช้ด้วย Entra ID ของบริษัทแทน Azure CLI ดู
+[Microsoft Foundry](/enterprise#microsoft-foundry)
+
 แทนการกำหนดค่า `AZURE_RESOURCE_NAME` ให้ชื่อทรัพยากรแก่เซิร์ฟเวอร์ OpenCode ตัวแปร
 `AZURE_COGNITIVE_SERVICES_RESOURCE_NAME` แบบเดิมก็ใช้ได้
 
@@ -515,7 +518,7 @@ gcloud auth application-default login
 
 OpenCode ยังอ่านค่าโปรเจกต์จาก `GOOGLE_VERTEX_PROJECT`, `GOOGLE_CLOUD_PROJECT`, `GCP_PROJECT` หรือ
 `GCLOUD_PROJECT` ตามลำดับ และอ่านค่าตำแหน่งจาก `GOOGLE_VERTEX_LOCATION`, `GOOGLE_CLOUD_LOCATION` หรือ
-`VERTEX_LOCATION` โดยมีค่าเริ่มต้น `us-central1`
+`VERTEX_LOCATION` โดยมีค่าเริ่มต้น `global` ซึ่งให้บริการโมเดลมากที่สุด
 
 ```bash
 GOOGLE_CLOUD_PROJECT=my-project GOOGLE_VERTEX_LOCATION=europe-west4 opencode --standalone
@@ -532,6 +535,8 @@ opencode --standalone
 
 ใช้ ID ผู้ให้บริการ `google-vertex` เดียวสำหรับโมเดล Gemini, Anthropic และโมเดลที่เข้ากันได้กับ OpenAI ในแคตตาล็อก Vertex
 ID ผู้ให้บริการเดิม `google-vertex-anthropic` ใช้ไม่ได้ใน V2
+
+หากต้องการส่งโทเคนจากการลงชื่อเข้าใช้ของบริษัทแทน ADC ดู [Vertex AI](/enterprise#vertex-ai)
 
 ## Copilot
 

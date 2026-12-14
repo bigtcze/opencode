@@ -395,6 +395,9 @@ az login --tenant TENANT_ID
 az account set --subscription NAME_OR_ID
 ```
 
+Aby użytkownicy logowali się za pomocą firmowego Entra ID zamiast Azure CLI, zobacz
+[Microsoft Foundry](/enterprise#microsoft-foundry).
+
 Zamiast konfiguracji nazwę zasobu dostarcza serwerowi OpenCode `AZURE_RESOURCE_NAME`. Działa też stara zmienna
 `AZURE_COGNITIVE_SERVICES_RESOURCE_NAME`.
 
@@ -524,7 +527,7 @@ gcloud auth application-default login
 
 OpenCode może też ustalić projekt ze zmiennych `GOOGLE_VERTEX_PROJECT`, `GOOGLE_CLOUD_PROJECT`, `GCP_PROJECT` lub
 `GCLOUD_PROJECT`, w tej kolejności. Lokalizację ustala ze zmiennych `GOOGLE_VERTEX_LOCATION`, `GOOGLE_CLOUD_LOCATION` lub `VERTEX_LOCATION`,
-a domyślnie używa `us-central1`.
+a domyślnie używa lokalizacji `global`, która obsługuje najwięcej modeli.
 
 ```bash
 GOOGLE_CLOUD_PROJECT=my-project GOOGLE_VERTEX_LOCATION=europe-west4 opencode --standalone
@@ -541,6 +544,8 @@ opencode --standalone
 
 Używaj tego samego ID dostawcy `google-vertex` dla modeli Gemini, modeli Anthropic i modeli zgodnych z OpenAI z katalogu Vertex. Stare
 ID dostawcy `google-vertex-anthropic` jest niedostępne w V2.
+
+Aby wysyłać token z logowania firmowego zamiast ADC, zobacz [Vertex AI](/enterprise#vertex-ai).
 
 ## Copilot
 

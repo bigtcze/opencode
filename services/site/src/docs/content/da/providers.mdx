@@ -389,6 +389,9 @@ az login --tenant TENANT_ID
 az account set --subscription NAME_OR_ID
 ```
 
+Hvis folk skal logge ind med virksomhedens Entra ID i stedet for Azure CLI, kan du se
+[Microsoft Foundry](/enterprise#microsoft-foundry).
+
 Du kan give OpenCode-serveren ressourcenavnet via `AZURE_RESOURCE_NAME` i stedet for at angive det i konfigurationen. Den ældre
 `AZURE_COGNITIVE_SERVICES_RESOURCE_NAME`-variabel virker også.
 
@@ -517,7 +520,7 @@ gcloud auth application-default login
 
 OpenCode kan også finde projektet via `GOOGLE_VERTEX_PROJECT`, `GOOGLE_CLOUD_PROJECT`, `GCP_PROJECT` eller
 `GCLOUD_PROJECT` i den rækkefølge. OpenCode finder placeringen via `GOOGLE_VERTEX_LOCATION`, `GOOGLE_CLOUD_LOCATION` eller
-`VERTEX_LOCATION` og bruger som standard `us-central1`.
+`VERTEX_LOCATION` og bruger som standard `global`, der giver adgang til flest modeller.
 
 ```bash
 GOOGLE_CLOUD_PROJECT=my-project GOOGLE_VERTEX_LOCATION=europe-west4 opencode --standalone
@@ -534,6 +537,8 @@ opencode --standalone
 
 Brug det ene udbyder-ID `google-vertex` til Gemini-, Anthropic- og OpenAI-kompatible Vertex-katalogmodeller. Det gamle
 udbyder-ID `google-vertex-anthropic` er utilgængeligt i V2.
+
+Hvis du vil sende tokenen fra et virksomhedslogin i stedet for ADC, kan du se [Vertex AI](/enterprise#vertex-ai).
 
 ## Copilot
 

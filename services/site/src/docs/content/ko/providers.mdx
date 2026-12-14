@@ -388,6 +388,8 @@ az login --tenant TENANT_ID
 az account set --subscription NAME_OR_ID
 ```
 
+Azure CLI 대신 회사의 Entra ID로 로그인하도록 하려면 [Microsoft Foundry](/enterprise#microsoft-foundry)를 참고하세요.
+
 구성 대신 `AZURE_RESOURCE_NAME`이 OpenCode 서버에 리소스 이름을 제공합니다. 이전
 `AZURE_COGNITIVE_SERVICES_RESOURCE_NAME` 변수도 동작합니다.
 
@@ -512,7 +514,7 @@ gcloud auth application-default login
 
 OpenCode는 `GOOGLE_VERTEX_PROJECT`, `GOOGLE_CLOUD_PROJECT`, `GCP_PROJECT`, `GCLOUD_PROJECT` 순서로 프로젝트도
 확인합니다. 위치는 `GOOGLE_VERTEX_LOCATION`, `GOOGLE_CLOUD_LOCATION`, `VERTEX_LOCATION`에서 확인하며 기본값은
-`us-central1`입니다.
+가장 많은 모델을 제공하는 `global`입니다.
 
 ```bash
 GOOGLE_CLOUD_PROJECT=my-project GOOGLE_VERTEX_LOCATION=europe-west4 opencode --standalone
@@ -529,6 +531,8 @@ opencode --standalone
 
 Gemini, Anthropic, OpenAI 호환 Vertex 카탈로그 모델에는 단일 `google-vertex` 제공자 ID를 사용하세요. 이전
 `google-vertex-anthropic` 제공자 ID는 V2에서 사용할 수 없습니다.
+
+ADC 대신 회사 로그인의 토큰을 전송하려면 [Vertex AI](/enterprise#vertex-ai)를 참고하세요.
 
 ## Copilot
 

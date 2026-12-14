@@ -357,6 +357,8 @@ az login --tenant TENANT_ID
 az account set --subscription NAME_OR_ID
 ```
 
+要让成员使用公司的 Entra ID 而不是 Azure CLI 登录，请参阅 [Microsoft Foundry](/enterprise#microsoft-foundry)。
+
 除了配置之外，也可以通过 `AZURE_RESOURCE_NAME` 向 OpenCode 服务器提供资源名称。旧的 `AZURE_COGNITIVE_SERVICES_RESOURCE_NAME` 变量同样有效。
 
 ### 部署
@@ -468,7 +470,7 @@ gcloud auth application-default login
 }
 ```
 
-OpenCode 也会依次从 `GOOGLE_VERTEX_PROJECT`、`GOOGLE_CLOUD_PROJECT`、`GCP_PROJECT` 或 `GCLOUD_PROJECT` 中解析项目。位置则从 `GOOGLE_VERTEX_LOCATION`、`GOOGLE_CLOUD_LOCATION` 或 `VERTEX_LOCATION` 中解析，默认为 `us-central1`。
+OpenCode 也会依次从 `GOOGLE_VERTEX_PROJECT`、`GOOGLE_CLOUD_PROJECT`、`GCP_PROJECT` 或 `GCLOUD_PROJECT` 中解析项目。位置则从 `GOOGLE_VERTEX_LOCATION`、`GOOGLE_CLOUD_LOCATION` 或 `VERTEX_LOCATION` 中解析，默认为 `global`，该位置提供的模型最多。
 
 ```bash
 GOOGLE_CLOUD_PROJECT=my-project GOOGLE_VERTEX_LOCATION=europe-west4 opencode --standalone
@@ -483,6 +485,8 @@ opencode --standalone
 ```
 
 Gemini、Anthropic 以及兼容 OpenAI 的 Vertex 目录模型统一使用 `google-vertex` 这一个提供商 ID。旧的 `google-vertex-anthropic` 提供商 ID 在 V2 中已不可用。
+
+要发送公司登录的令牌而不是使用 ADC，请参阅 [Vertex AI](/enterprise#vertex-ai)。
 
 ## Copilot
 

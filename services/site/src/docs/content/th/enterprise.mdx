@@ -358,6 +358,146 @@ OpenID Connect โดยใช้ authorization code flow ร่วมกับ 
 
 ใช้ client ID ของแอปเป็น `client_id` และ `openid profile email offline_access` เป็น `scope`
 
+### Microsoft Foundry
+
+Azure OpenAI และโมเดล Foundry อื่นรับโทเคน Microsoft Entra ID ระบุข้อมูลประจำตัวในผู้ให้บริการ `azure` แล้วคำขอ
+จะส่งโทเคนของข้อมูลประจำตัวนั้นแทนคีย์ API หรือโทเคนของ Azure CLI
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "identities": {
+    "contoso": {
+      "type": "oidc",
+      "name": "Contoso",
+      "issuer": "https://login.microsoftonline.com/<tenant-id>/v2.0",
+      "client_id": "<application-id>",
+      "scope": "openid profile email offline_access https://cognitiveservices.azure.com/.default",
+      "callback_port": 51121,
+    },
+  },
+  "providers": {
+    "azure": { "identity": "contoso", "settings": { "resourceName": "contoso-ai" } },
+  },
+}
+```
+
+ในศูนย์ผู้ดูแลของ Microsoft Entra ให้ทำดังนี้
+
+1. ลงทะเบียนแอปพลิเคชันสำหรับ tenant ของคุณเท่านั้น ใน **Authentication** ให้เพิ่มแพลตฟอร์ม
+   **Mobile and desktop applications** โดยใช้ `http://127.0.0.1:51121/callback` เป็น redirect URI
+   และใช้พอร์ตเดียวกันใน `callback_port`
+2. ใน **API permissions** ให้เพิ่มสิทธิ์แบบ delegated `user_impersonation` ของ **Azure Cognitive Services**
+   แล้วให้ admin consent
+3. ใช้ tenant ID ใน `issuer` ไม่ใช่ `common` หรือ `organizations` เพราะ OpenCode ตรวจสอบว่าโทเคนมาจาก issuer นั้น
+4. ในทรัพยากร Azure ให้บทบาท **Cognitive Services OpenAI User** แก่ผู้ใช้สำหรับโมเดล Azure OpenAI หรือ
+   **Cognitive Services User** สำหรับโมเดล Foundry อื่น
+
+หากต้องการใช้การลงชื่อเข้าใช้ของ Azure CLI แทน ให้รัน `az` เป็นข้อมูลประจำตัวแบบ `command` โดย `--query`
+จะแปลงผลลัพธ์ให้เป็น `token` และ `expires_at` ที่ OpenCode อ่าน หากไม่มีตัวเลือกนี้ OpenCode จะไม่พบโทเคน
+
+```jsonc
+{
+  "identities": {
+    "azure": {
+      "type": "command",
+      "name": "Azure CLI",
+      "command": [
+        "az",
+        "account",
+        "get-access-token",
+        "--scope",
+        "https://cognitiveservices.azure.com/.default",
+        "--query",
+        "{token:accessToken,expires_at:expires_on}",
+        "--output",
+        "json",
+      ],
+    },
+  },
+  "providers": {
+    "azure": { "identity": "azure", "settings": { "resourceName": "contoso-ai" } },
+  },
+}
+```
+
+- เมื่อใช้ข้อมูลประจำตัว OpenCode จะไม่แสดงรายการดีพลอยเมนต์ของคุณ ระบบจะแสดงแคตตาล็อก Azure และแต่ละโมเดล
+  ใช้ดีพลอยเมนต์ที่มีชื่อเดียวกัน ให้แมปดีพลอยเมนต์อื่นภายใต้ `models`
+  (ดู [ดีพลอยเมนต์ของ Azure](/providers#deployments))
+- ทดสอบแล้ว: การทดสอบของ OpenCode ตรวจสอบว่าโทเคนของข้อมูลประจำตัวไปถึง Responses API และ Chat Completions API
+  ของ Azure OpenAI รวมถึง Claude ใน Foundry โดยไม่ใช้คีย์ API แม้จะบันทึกการเชื่อมต่อ Azure CLI ไว้แล้ว
+- ยังไม่ได้ทดสอบ: การลงทะเบียนแอป Entra และคำสั่ง `az` ด้านบนกับ Azure จริง และ Claude ใน Foundry รับโทเคน
+  สำหรับ `https://cognitiveservices.azure.com/.default` หรือไม่ การเชื่อมต่อ Azure CLI ขอ
+  `https://ai.azure.com/.default` สำหรับ Claude
+
+### Vertex AI
+
+โดยปกติ Vertex ไม่ต้องใช้ข้อมูลประจำตัว เพราะลงชื่อเข้าใช้ด้วย Application Default Credentials ของ Google
+ซึ่งครอบคลุมการลงชื่อเข้าใช้ด้วย `gcloud` บัญชีบริการ และ identity federation อยู่แล้ว ตั้งโปรเจกต์สำหรับทุกคน
+(ดู [Vertex](/providers#vertex))
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "providers": {
+    "google-vertex": { "settings": { "project": "acme-ai", "location": "global" } },
+  },
+}
+```
+
+เมื่อใช้ Workforce Identity Federation ผู้ใช้จะลงชื่อเข้าใช้ด้วยผู้ให้บริการข้อมูลประจำตัวของคุณ เช่น Okta หรือ
+Entra ID ผ่าน `gcloud` ส่งมอบการกำหนดค่าการลงชื่อเข้าใช้ผ่าน MDM แล้วให้แต่ละคนรันคำสั่งนี้
+
+```bash
+gcloud iam workforce-pools create-login-config \
+  locations/global/workforcePools/<pool>/providers/<provider> --output-file=login.json
+gcloud auth application-default login --login-config=login.json
+```
+
+หากต้องการลงชื่อเข้าใช้โดยไม่ใช้ `gcloud` ให้ระบุข้อมูลประจำตัวใน `google-vertex` แล้วคำขอจะส่งโทเคนของ
+ข้อมูลประจำตัวนั้นแทน Application Default Credentials Vertex รับ OAuth access token ของ Google
+ข้อมูลประจำตัว Google จึงใช้ `token: "access"`
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "identities": {
+    "google": {
+      "type": "oidc",
+      "name": "Acme Google",
+      "issuer": "https://accounts.google.com",
+      "client_id": "<client-id>.apps.googleusercontent.com",
+      "client_secret": "<client-secret>",
+      "scope": "openid email https://www.googleapis.com/auth/cloud-platform",
+      "token": "access",
+    },
+  },
+  "providers": {
+    "google-vertex": { "identity": "google", "settings": { "project": "acme-ai", "location": "global" } },
+  },
+}
+```
+
+ในคอนโซลของ Google Cloud ให้ทำดังนี้
+
+1. ใน **Google Auth Platform** ให้ตั้ง audience เป็น **Internal** เพื่อให้เฉพาะองค์กรของคุณลงชื่อเข้าใช้ได้
+   และ Google ไม่ต้องตรวจสอบแอป ต้องมี Google Workspace หรือ Cloud Identity
+2. สร้างไคลเอนต์ประเภท **Desktop app** Google กำหนดให้ต้องมี client secret แม้ค่านี้จะไม่ใช่ความลับใน
+   แอปเดสก์ท็อปก็ตาม
+3. ให้บทบาท **Vertex AI User** (`roles/aiplatform.user`) แก่ผู้ใช้ในโปรเจกต์
+
+OpenCode ขอ refresh token จาก Google ผู้ใช้จึงต้องลงชื่อเข้าใช้อีกครั้งเฉพาะเมื่อ Google ร้องขอ การลงชื่อเข้าใช้
+ด้วย `gcloud` ก็ใช้เป็นข้อมูลประจำตัวแบบ `command` ได้เช่นกัน
+
+```jsonc
+{
+  "identities": {
+    "gcloud": { "type": "command", "name": "Google Cloud", "command": ["gcloud", "auth", "print-access-token"] },
+  },
+}
+```
+
+- ทดสอบแล้ว: การทดสอบของ OpenCode ตรวจสอบว่าโทเคนของข้อมูลประจำตัวไปถึง Gemini และ Claude บน Vertex แทน
+  Application Default Credentials และ `{identity:<id>}` ในเฮดเดอร์ `Authorization` ก็ทำได้เช่นกัน
+- ยังไม่ได้ทดสอบ: OAuth client คำสั่ง `gcloud` และ Workforce Identity Federation ด้านบนกับ Google Cloud จริง
+
 ## เกตเวย์ AI
 
 ส่ง OpenCode ผ่านเกตเวย์ AI ของบริษัท และให้นักพัฒนาแต่ละคนเข้าถึงด้วยการลงชื่อเข้าใช้ของตนเอง OpenCode รองรับ

@@ -357,6 +357,8 @@ az login --tenant TENANT_ID
 az account set --subscription NAME_OR_ID
 ```
 
+Azure CLI の代わりに会社の Entra ID でユーザーにサインインしてもらうには、[Microsoft Foundry](/enterprise#microsoft-foundry) を参照してください。
+
 設定の代わりに、`AZURE_RESOURCE_NAME` で OpenCode サーバーにリソース名を提供できます。従来の `AZURE_COGNITIVE_SERVICES_RESOURCE_NAME` 変数も機能します。
 
 ### デプロイメント
@@ -468,7 +470,7 @@ gcloud auth application-default login
 }
 ```
 
-OpenCode は `GOOGLE_VERTEX_PROJECT`、`GOOGLE_CLOUD_PROJECT`、`GCP_PROJECT`、`GCLOUD_PROJECT` の順に環境変数を確認し、プロジェクトを決定します。ロケーションは `GOOGLE_VERTEX_LOCATION`、`GOOGLE_CLOUD_LOCATION`、`VERTEX_LOCATION` から取得し、指定がなければ `us-central1` を使います。
+OpenCode は `GOOGLE_VERTEX_PROJECT`、`GOOGLE_CLOUD_PROJECT`、`GCP_PROJECT`、`GCLOUD_PROJECT` の順に環境変数を確認し、プロジェクトを決定します。ロケーションは `GOOGLE_VERTEX_LOCATION`、`GOOGLE_CLOUD_LOCATION`、`VERTEX_LOCATION` から取得し、指定がなければ、最も多くのモデルを提供している `global` を使います。
 
 ```bash
 GOOGLE_CLOUD_PROJECT=my-project GOOGLE_VERTEX_LOCATION=europe-west4 opencode --standalone
@@ -483,6 +485,8 @@ opencode --standalone
 ```
 
 Gemini、Anthropic、OpenAI 互換の Vertex カタログモデルには、単一の `google-vertex` プロバイダー ID を使用します。古い `google-vertex-anthropic` プロバイダー ID は V2 では利用できません。
+
+ADC の代わりに会社のアカウントでのサインインによるトークンを送信するには、[Vertex AI](/enterprise#vertex-ai) を参照してください。
 
 ## Copilot
 

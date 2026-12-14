@@ -396,6 +396,9 @@ az login --tenant TENANT_ID
 az account set --subscription NAME_OR_ID
 ```
 
+Щоб люди входили через Entra ID вашої компанії замість Azure CLI, дивіться
+[Microsoft Foundry](/enterprise#microsoft-foundry).
+
 Замість конфігурації назву ресурсу серверу OpenCode надає `AZURE_RESOURCE_NAME`. Застаріла змінна
 `AZURE_COGNITIVE_SERVICES_RESOURCE_NAME` також працює.
 
@@ -526,7 +529,7 @@ gcloud auth application-default login
 
 OpenCode також визначає проєкт із `GOOGLE_VERTEX_PROJECT`, `GOOGLE_CLOUD_PROJECT`, `GCP_PROJECT` або `GCLOUD_PROJECT`,
 саме в такому порядку. Розташування він визначає з `GOOGLE_VERTEX_LOCATION`, `GOOGLE_CLOUD_LOCATION` або
-`VERTEX_LOCATION`, а типово використовує `us-central1`.
+`VERTEX_LOCATION`, а типово використовує `global`, де доступно найбільше моделей.
 
 ```bash
 GOOGLE_CLOUD_PROJECT=my-project GOOGLE_VERTEX_LOCATION=europe-west4 opencode --standalone
@@ -543,6 +546,8 @@ opencode --standalone
 
 Використовуйте єдиний ID провайдера `google-vertex` для моделей Gemini, Anthropic і сумісних з OpenAI моделей
 каталогу Vertex. Старий ID провайдера `google-vertex-anthropic` у V2 недоступний.
+
+Щоб надсилати токен входу через обліковий запис компанії замість ADC, дивіться [Vertex AI](/enterprise#vertex-ai).
 
 ## Copilot
 

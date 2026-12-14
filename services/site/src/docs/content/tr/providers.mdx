@@ -394,6 +394,9 @@ az login --tenant TENANT_ID
 az account set --subscription NAME_OR_ID
 ```
 
+Kişilerin Azure CLI yerine şirketinizin Entra ID'siyle oturum açmasını sağlamak için bkz.
+[Microsoft Foundry](/enterprise#microsoft-foundry).
+
 Kaynak adını yapılandırma dosyası yerine `AZURE_RESOURCE_NAME` ortam değişkeniyle de OpenCode sunucusuna verebilirsiniz.
 Eski `AZURE_COGNITIVE_SERVICES_RESOURCE_NAME` değişkeni de çalışır.
 
@@ -526,7 +529,7 @@ gcloud auth application-default login
 
 OpenCode projeyi sırasıyla `GOOGLE_VERTEX_PROJECT`, `GOOGLE_CLOUD_PROJECT`, `GCP_PROJECT` veya `GCLOUD_PROJECT`
 değişkenlerinden de çözümler. Konumu `GOOGLE_VERTEX_LOCATION`, `GOOGLE_CLOUD_LOCATION` veya `VERTEX_LOCATION`
-değişkenlerinden çözümler ve varsayılan olarak `us-central1` kullanır.
+değişkenlerinden çözümler ve varsayılan olarak en çok modeli sunan `global` konumunu kullanır.
 
 ```bash
 GOOGLE_CLOUD_PROJECT=my-project GOOGLE_VERTEX_LOCATION=europe-west4 opencode --standalone
@@ -543,6 +546,8 @@ opencode --standalone
 
 Gemini, Anthropic ve OpenAI uyumlu Vertex katalog modelleri için tek `google-vertex` sağlayıcı kimliğini kullanın. Eski
 `google-vertex-anthropic` sağlayıcı kimliği V2'de kullanılamaz.
+
+ADC yerine şirket oturumunun token'ını göndermek için bkz. [Vertex AI](/enterprise#vertex-ai).
 
 ## Copilot
 

@@ -383,6 +383,9 @@ az login --tenant TENANT_ID
 az account set --subscription NAME_OR_ID
 ```
 
+若要讓使用者以公司的 Entra ID 登入，而不使用 Azure CLI，請參閱
+[Microsoft Foundry](/enterprise#microsoft-foundry)。
+
 除了設定之外，`AZURE_RESOURCE_NAME` 也會提供資源名稱給 OpenCode 伺服器。舊版的
 `AZURE_COGNITIVE_SERVICES_RESOURCE_NAME` 變數也可使用。
 
@@ -508,7 +511,7 @@ gcloud auth application-default login
 
 OpenCode 也會依序從 `GOOGLE_VERTEX_PROJECT`、`GOOGLE_CLOUD_PROJECT`、`GCP_PROJECT` 或
 `GCLOUD_PROJECT` 解析專案。位置則從 `GOOGLE_VERTEX_LOCATION`、`GOOGLE_CLOUD_LOCATION` 或
-`VERTEX_LOCATION` 解析，預設為 `us-central1`。
+`VERTEX_LOCATION` 解析，預設為提供最多模型的 `global`。
 
 ```bash
 GOOGLE_CLOUD_PROJECT=my-project GOOGLE_VERTEX_LOCATION=europe-west4 opencode --standalone
@@ -525,6 +528,8 @@ opencode --standalone
 
 Gemini、Anthropic 與 OpenAI 相容的 Vertex 目錄模型，請一律使用 `google-vertex` 供應商 ID。舊的
 `google-vertex-anthropic` 供應商 ID 在 V2 中已無法使用。
+
+若要改為傳送公司登入的權杖而不使用 ADC，請參閱 [Vertex AI](/enterprise#vertex-ai)。
 
 ## Copilot
 

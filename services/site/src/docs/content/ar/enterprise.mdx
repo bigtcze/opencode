@@ -357,6 +357,143 @@ opencode auth login https://ai.company.example
 
 استخدم معرّف عميل التطبيق كقيمة `client_id` و`openid profile email offline_access` كقيمة `scope`.
 
+### Microsoft Foundry
+
+تقبل نماذج Azure OpenAI ونماذج Foundry الأخرى رموز Microsoft Entra ID. سمِّ هوية في المزوّد `azure`، فترسل
+الطلبات رمزها بدلًا من مفتاح API أو رمز Azure CLI.
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "identities": {
+    "contoso": {
+      "type": "oidc",
+      "name": "Contoso",
+      "issuer": "https://login.microsoftonline.com/<tenant-id>/v2.0",
+      "client_id": "<application-id>",
+      "scope": "openid profile email offline_access https://cognitiveservices.azure.com/.default",
+      "callback_port": 51121,
+    },
+  },
+  "providers": {
+    "azure": { "identity": "contoso", "settings": { "resourceName": "contoso-ai" } },
+  },
+}
+```
+
+في مركز إدارة Microsoft Entra:
+
+1. سجّل تطبيقًا لمستأجرك فقط. ضمن **Authentication**، أضف المنصة **Mobile and desktop applications** مع
+   `http://127.0.0.1:51121/callback` كعنوان URI لإعادة التوجيه، واستخدم المنفذ نفسه في `callback_port`.
+2. ضمن **API permissions**، أضف الإذن المفوَّض `user_impersonation` من **Azure Cognitive Services**، وامنح
+   موافقة المسؤول.
+3. استخدم معرّف المستأجر في `issuer`، لا `common` ولا `organizations`: إذ يتحقق OpenCode من أن الرموز صادرة
+   عن ذلك المُصدر.
+4. في مورد Azure، امنح الأشخاص الدور **Cognitive Services OpenAI User** لنماذج Azure OpenAI، أو
+   **Cognitive Services User** لنماذج Foundry الأخرى.
+
+لاستخدام تسجيل الدخول عبر Azure CLI بدلًا من ذلك، شغّل `az` كهوية `command`. يحوّل `--query` مخرجاته إلى
+`token` و`expires_at` اللذين يقرأهما OpenCode؛ ومن دونه لا يجد OpenCode أي رمز.
+
+```jsonc
+{
+  "identities": {
+    "azure": {
+      "type": "command",
+      "name": "Azure CLI",
+      "command": [
+        "az",
+        "account",
+        "get-access-token",
+        "--scope",
+        "https://cognitiveservices.azure.com/.default",
+        "--query",
+        "{token:accessToken,expires_at:expires_on}",
+        "--output",
+        "json",
+      ],
+    },
+  },
+  "providers": {
+    "azure": { "identity": "azure", "settings": { "resourceName": "contoso-ai" } },
+  },
+}
+```
+
+- عند استخدام هوية، لا يسرد OpenCode عمليات النشر لديك. ويظهر كتالوج Azure، ويستخدم كل نموذج عملية النشر
+  التي تحمل اسمه؛ وطابق عمليات النشر الأخرى ضمن `models` (راجع [عمليات النشر في Azure](/providers#deployments)).
+- مُختبَر: تتحقق اختبارات OpenCode من أن رمز الهوية يصل إلى واجهتي Responses وChat Completions في Azure
+  OpenAI وإلى Claude في Foundry، من دون مفتاح API، حتى عند وجود اتصال Azure CLI محفوظ.
+- لم يُختبَر بعد: تسجيل تطبيق Entra وأمر `az` أعلاه على Azure نفسه، وما إذا كان Claude في Foundry يقبل رمزًا
+  لـ `https://cognitiveservices.azure.com/.default`. ويطلب اتصال Azure CLI رمزًا لـ
+  `https://ai.azure.com/.default` من أجل Claude.
+
+### Vertex AI
+
+لا يحتاج Vertex عادةً إلى هوية. فهو يسجّل الدخول باستخدام بيانات الاعتماد الافتراضية للتطبيق من Google، التي
+تغطي بالفعل تسجيل الدخول عبر `gcloud`، وحسابات الخدمة، واتحاد الهويات. اضبط المشروع للجميع (راجع
+[Vertex](/providers#vertex)):
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "providers": {
+    "google-vertex": { "settings": { "project": "acme-ai", "location": "global" } },
+  },
+}
+```
+
+مع Workforce Identity Federation، يسجّل الأشخاص الدخول بمزوّد الهوية الخاص بك، مثل Okta أو Entra ID، عبر
+`gcloud`. قدّم إعدادات تسجيل الدخول باستخدام MDM، ثم يشغّل كل شخص:
+
+```bash
+gcloud iam workforce-pools create-login-config \
+  locations/global/workforcePools/<pool>/providers/<provider> --output-file=login.json
+gcloud auth application-default login --login-config=login.json
+```
+
+لتسجيل الدخول من دون `gcloud`، سمِّ هوية في `google-vertex`؛ فترسل الطلبات رمزها بدلًا من بيانات الاعتماد
+الافتراضية للتطبيق. يقبل Vertex رموز وصول Google OAuth، لذا تستخدم هوية Google القيمة `token: "access"`.
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "identities": {
+    "google": {
+      "type": "oidc",
+      "name": "Acme Google",
+      "issuer": "https://accounts.google.com",
+      "client_id": "<client-id>.apps.googleusercontent.com",
+      "client_secret": "<client-secret>",
+      "scope": "openid email https://www.googleapis.com/auth/cloud-platform",
+      "token": "access",
+    },
+  },
+  "providers": {
+    "google-vertex": { "identity": "google", "settings": { "project": "acme-ai", "location": "global" } },
+  },
+}
+```
+
+في وحدة تحكم Google Cloud:
+
+1. ضمن **Google Auth Platform**، اضبط الجمهور على **Internal**، كي لا يسجّل الدخول إلا أعضاء مؤسستك ولا تراجع
+   Google التطبيق. ويتطلب ذلك Google Workspace أو Cloud Identity.
+2. أنشئ عميلًا من النوع **Desktop app**. تشترط Google سر العميل الخاص به رغم أنه ليس سريًا في تطبيق سطح المكتب.
+3. امنح الأشخاص الدور **Vertex AI User** (`roles/aiplatform.user`) على المشروع.
+
+يطلب OpenCode من Google رمز تحديث، فلا يحتاج الأشخاص إلى تسجيل الدخول مجددًا إلا عندما تطلب منهم Google
+ذلك. ويعمل تسجيل الدخول عبر `gcloud` كهوية `command` أيضًا:
+
+```jsonc
+{
+  "identities": {
+    "gcloud": { "type": "command", "name": "Google Cloud", "command": ["gcloud", "auth", "print-access-token"] },
+  },
+}
+```
+
+- مُختبَر: تتحقق اختبارات OpenCode من أن رمز الهوية يصل إلى Gemini وClaude على Vertex بدلًا من بيانات
+  الاعتماد الافتراضية للتطبيق، وأن `{identity:<id>}` في ترويسة `Authorization` يصل كذلك.
+- لم يُختبَر بعد: عميل OAuth، وأوامر `gcloud`، وWorkforce Identity Federation أعلاه على Google Cloud نفسها.
+
 ## بوابات AI
 
 وجّه OpenCode عبر بوابة AI الخاصة بشركتك، واسمح لكل مطوّر بالوصول إليها من خلال تسجيل دخوله. يدعم OpenCode

@@ -357,6 +357,8 @@ az login --tenant TENANT_ID
 az account set --subscription NAME_OR_ID
 ```
 
+Pour que les utilisateurs se connectent avec l’Entra ID de votre entreprise plutôt qu’avec l’Azure CLI, consultez [Microsoft Foundry](/enterprise#microsoft-foundry).
+
 Vous pouvez fournir le nom de la ressource au serveur OpenCode via `AZURE_RESOURCE_NAME` plutôt que dans le fichier de configuration. L’ancienne variable `AZURE_COGNITIVE_SERVICES_RESOURCE_NAME` fonctionne aussi.
 
 ### Déploiements
@@ -468,7 +470,7 @@ gcloud auth application-default login
 }
 ```
 
-OpenCode peut aussi déterminer le projet à partir de `GOOGLE_VERTEX_PROJECT`, `GOOGLE_CLOUD_PROJECT`, `GCP_PROJECT` ou `GCLOUD_PROJECT`, dans cet ordre. Il détermine l’emplacement à partir de `GOOGLE_VERTEX_LOCATION`, `GOOGLE_CLOUD_LOCATION` ou `VERTEX_LOCATION` et utilise `us-central1` par défaut.
+OpenCode peut aussi déterminer le projet à partir de `GOOGLE_VERTEX_PROJECT`, `GOOGLE_CLOUD_PROJECT`, `GCP_PROJECT` ou `GCLOUD_PROJECT`, dans cet ordre. Il détermine l’emplacement à partir de `GOOGLE_VERTEX_LOCATION`, `GOOGLE_CLOUD_LOCATION` ou `VERTEX_LOCATION` et utilise `global` par défaut, l’emplacement qui propose le plus de modèles.
 
 ```bash
 GOOGLE_CLOUD_PROJECT=my-project GOOGLE_VERTEX_LOCATION=europe-west4 opencode --standalone
@@ -483,6 +485,8 @@ opencode --standalone
 ```
 
 Utilisez l’unique ID de fournisseur `google-vertex` pour les modèles de catalogue Vertex Gemini, Anthropic et compatibles OpenAI. L’ancien ID `google-vertex-anthropic` n’est pas disponible dans V2.
+
+Pour envoyer le token d’une connexion d’entreprise à la place des ADC, consultez [Vertex AI](/enterprise#vertex-ai).
 
 ## Copilot
 

@@ -358,6 +358,148 @@ Questa configurazione è stata testata con LiteLLM e Kong descritti di seguito. 
 
 Usa l'ID client dell'app come `client_id` e `openid profile email offline_access` come `scope`.
 
+### Microsoft Foundry
+
+Azure OpenAI e gli altri modelli Foundry accettano i token di Microsoft Entra ID. Indica un'identità nel provider
+`azure` e le richieste inviano il relativo token al posto di una chiave API o del token della CLI di Azure.
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "identities": {
+    "contoso": {
+      "type": "oidc",
+      "name": "Contoso",
+      "issuer": "https://login.microsoftonline.com/<tenant-id>/v2.0",
+      "client_id": "<application-id>",
+      "scope": "openid profile email offline_access https://cognitiveservices.azure.com/.default",
+      "callback_port": 51121,
+    },
+  },
+  "providers": {
+    "azure": { "identity": "contoso", "settings": { "resourceName": "contoso-ai" } },
+  },
+}
+```
+
+Nell'interfaccia di amministrazione di Microsoft Entra:
+
+1. Registra un'applicazione solo per il tuo tenant. In **Authentication**, aggiungi la piattaforma
+   **Mobile and desktop applications** con `http://127.0.0.1:51121/callback` come URI di reindirizzamento e usa la
+   stessa porta in `callback_port`.
+2. In **API permissions**, aggiungi il permesso delegato `user_impersonation` di **Azure Cognitive Services** e
+   concedi il consenso dell'amministratore.
+3. Usa l'ID del tenant in `issuer`, non `common` o `organizations`: OpenCode verifica che i token provengano da
+   quell'issuer.
+4. Nella risorsa Azure, assegna alle persone **Cognitive Services OpenAI User** per i modelli Azure OpenAI
+   o **Cognitive Services User** per gli altri modelli Foundry.
+
+Per usare invece l'accesso della CLI di Azure, esegui `az` come identità `command`. `--query` trasforma
+il suo output nei campi `token` e `expires_at` che OpenCode legge; senza di essa, OpenCode non trova alcun token.
+
+```jsonc
+{
+  "identities": {
+    "azure": {
+      "type": "command",
+      "name": "Azure CLI",
+      "command": [
+        "az",
+        "account",
+        "get-access-token",
+        "--scope",
+        "https://cognitiveservices.azure.com/.default",
+        "--query",
+        "{token:accessToken,expires_at:expires_on}",
+        "--output",
+        "json",
+      ],
+    },
+  },
+  "providers": {
+    "azure": { "identity": "azure", "settings": { "resourceName": "contoso-ai" } },
+  },
+}
+```
+
+- Con un'identità, OpenCode non elenca i tuoi deployment. Mostra il catalogo Azure e ogni modello usa il deployment
+  con lo stesso nome; mappa gli altri deployment in `models` (vedi [deployment di Azure](/providers#deployments)).
+- Testato: i test di OpenCode verificano che il token dell'identità raggiunga le API Responses e Chat Completions
+  di Azure OpenAI e Claude in Foundry, senza chiave API, anche quando è salvata una connessione
+  tramite la CLI di Azure.
+- Non ancora testato: la registrazione dell'app Entra e il comando `az` qui sopra direttamente su Azure, e se
+  Claude in Foundry accetta un token per `https://cognitiveservices.azure.com/.default`. La connessione tramite la
+  CLI di Azure chiede per Claude un token per `https://ai.azure.com/.default`.
+
+### Vertex AI
+
+Di solito Vertex non richiede un'identità. Accede con le credenziali predefinite dell'applicazione di Google,
+che coprono già l'accesso con `gcloud`, gli account di servizio e la federazione delle identità. Imposta il progetto
+per tutti (vedi [Vertex](/providers#vertex)):
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "providers": {
+    "google-vertex": { "settings": { "project": "acme-ai", "location": "global" } },
+  },
+}
+```
+
+Con Workforce Identity Federation, le persone accedono con il tuo provider di identità, come Okta o Entra ID, tramite
+`gcloud`. Distribuisci la configurazione di accesso con MDM, poi ogni persona esegue:
+
+```bash
+gcloud iam workforce-pools create-login-config \
+  locations/global/workforcePools/<pool>/providers/<provider> --output-file=login.json
+gcloud auth application-default login --login-config=login.json
+```
+
+Per accedere senza `gcloud`, indica un'identità nel provider `google-vertex`; le richieste inviano il relativo token
+al posto delle credenziali predefinite dell'applicazione. Vertex accetta gli access token OAuth di Google, quindi
+un'identità Google usa `token: "access"`.
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "identities": {
+    "google": {
+      "type": "oidc",
+      "name": "Acme Google",
+      "issuer": "https://accounts.google.com",
+      "client_id": "<client-id>.apps.googleusercontent.com",
+      "client_secret": "<client-secret>",
+      "scope": "openid email https://www.googleapis.com/auth/cloud-platform",
+      "token": "access",
+    },
+  },
+  "providers": {
+    "google-vertex": { "identity": "google", "settings": { "project": "acme-ai", "location": "global" } },
+  },
+}
+```
+
+Nella console di Google Cloud:
+
+1. In **Google Auth Platform**, imposta il pubblico su **Internal**, così solo la tua organizzazione può accedere
+   e Google non esamina l'app. Serve Google Workspace o Cloud Identity.
+2. Crea un client di tipo **Desktop app**. Google richiede il relativo client secret
+   anche se in un'app desktop non è segreto.
+3. Assegna alle persone **Vertex AI User** (`roles/aiplatform.user`) sul progetto.
+
+OpenCode chiede a Google un refresh token, così le persone devono accedere di nuovo solo quando lo richiede Google.
+Anche un accesso con `gcloud` funziona come identità `command`:
+
+```jsonc
+{
+  "identities": {
+    "gcloud": { "type": "command", "name": "Google Cloud", "command": ["gcloud", "auth", "print-access-token"] },
+  },
+}
+```
+
+- Testato: i test di OpenCode verificano che il token dell'identità raggiunga Gemini e Claude su Vertex al posto delle
+  credenziali predefinite dell'applicazione, e che lo stesso valga per `{identity:<id>}` in un header `Authorization`.
+- Non ancora testato: il client OAuth, i comandi `gcloud` e Workforce Identity Federation qui sopra
+  direttamente su Google Cloud.
+
 ## Gateway IA
 
 Instrada OpenCode attraverso il gateway IA della tua azienda e consenti a ogni sviluppatore di raggiungerlo con il proprio accesso. OpenCode

@@ -317,6 +317,126 @@ API キーを貼り付ける代わりに、会社の ID プロバイダーを使
 
 アプリの client ID を `client_id` に、`openid profile email offline_access` を `scope` に使用します。
 
+### Microsoft Foundry
+
+Azure OpenAI とその他の Foundry モデルは、Microsoft Entra ID のトークンを受け付けます。`azure` プロバイダーに ID を指定すると、リクエストは API キーや Azure CLI のトークンの代わりに、その ID のトークンを送信します。
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "identities": {
+    "contoso": {
+      "type": "oidc",
+      "name": "Contoso",
+      "issuer": "https://login.microsoftonline.com/<tenant-id>/v2.0",
+      "client_id": "<application-id>",
+      "scope": "openid profile email offline_access https://cognitiveservices.azure.com/.default",
+      "callback_port": 51121,
+    },
+  },
+  "providers": {
+    "azure": { "identity": "contoso", "settings": { "resourceName": "contoso-ai" } },
+  },
+}
+```
+
+Microsoft Entra admin center で次のように設定します。
+
+1. 自社のテナント専用のアプリケーションを登録します。**Authentication** で **Mobile and desktop applications** プラットフォームを追加し、リダイレクト URI に `http://127.0.0.1:51121/callback` を指定して、`callback_port` に同じポートを指定します。
+2. **API permissions** で **Azure Cognitive Services** の委任された `user_impersonation` 権限を追加し、管理者の同意を付与します。
+3. `issuer` には `common` や `organizations` ではなくテナント ID を使用します。OpenCode は、トークンがその issuer から発行されたものであることを確認します。
+4. Azure リソースで、Azure OpenAI のモデルには **Cognitive Services OpenAI User** を、その他の Foundry モデルには **Cognitive Services User** をユーザーに付与します。
+
+代わりに Azure CLI のサインインを使う場合は、`az` を `command` ID として実行します。`--query` によって、出力が OpenCode の読み取る `token` と `expires_at` に変換されます。指定しないと、OpenCode はトークンを見つけられません。
+
+```jsonc
+{
+  "identities": {
+    "azure": {
+      "type": "command",
+      "name": "Azure CLI",
+      "command": [
+        "az",
+        "account",
+        "get-access-token",
+        "--scope",
+        "https://cognitiveservices.azure.com/.default",
+        "--query",
+        "{token:accessToken,expires_at:expires_on}",
+        "--output",
+        "json",
+      ],
+    },
+  },
+  "providers": {
+    "azure": { "identity": "azure", "settings": { "resourceName": "contoso-ai" } },
+  },
+}
+```
+
+- ID を使用する場合、OpenCode はデプロイメントを一覧表示しません。Azure のカタログが表示され、各モデルは同じ名前のデプロイメントを使用します。それ以外のデプロイメントは `models` でマッピングしてください（[Azure のデプロイメント](/providers#deployments)を参照）。
+- テスト済み：OpenCode のテストでは、Azure CLI の接続が保存されている場合でも、API キーなしで ID のトークンが Azure OpenAI の Responses API と Chat Completions API、および Foundry の Claude に届くことを確認しています。
+- 未テスト：上記の Entra のアプリ登録と `az` コマンドを実際の Azure で使用した場合の動作、および Foundry の Claude が `https://cognitiveservices.azure.com/.default` 向けのトークンを受け付けるかどうか。Azure CLI の接続では、Claude に対して `https://ai.azure.com/.default` を要求します。
+
+### Vertex AI
+
+Vertex では通常、ID は不要です。Google の Application Default Credentials でサインインし、これは `gcloud` でのサインイン、サービスアカウント、ID 連携にすでに対応しています。全員が使うプロジェクトを設定します（[Vertex](/providers#vertex) を参照）。
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "providers": {
+    "google-vertex": { "settings": { "project": "acme-ai", "location": "global" } },
+  },
+}
+```
+
+Workforce Identity Federation を使うと、ユーザーは `gcloud` を介して、Okta や Entra ID などの会社の ID プロバイダーでサインインします。ログイン設定を MDM で配信し、各ユーザーが次のコマンドを実行します。
+
+```bash
+gcloud iam workforce-pools create-login-config \
+  locations/global/workforcePools/<pool>/providers/<provider> --output-file=login.json
+gcloud auth application-default login --login-config=login.json
+```
+
+`gcloud` を使わずにサインインするには、`google-vertex` に ID を指定します。リクエストは Application Default Credentials の代わりに、その ID のトークンを送信します。Vertex は Google の OAuth アクセストークンを受け付けるため、Google の ID では `token: "access"` を使用します。
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "identities": {
+    "google": {
+      "type": "oidc",
+      "name": "Acme Google",
+      "issuer": "https://accounts.google.com",
+      "client_id": "<client-id>.apps.googleusercontent.com",
+      "client_secret": "<client-secret>",
+      "scope": "openid email https://www.googleapis.com/auth/cloud-platform",
+      "token": "access",
+    },
+  },
+  "providers": {
+    "google-vertex": { "identity": "google", "settings": { "project": "acme-ai", "location": "global" } },
+  },
+}
+```
+
+Google Cloud console で次のように設定します。
+
+1. **Google Auth Platform** で audience を **Internal** に設定します。これにより、組織内のユーザーだけがサインインでき、Google によるアプリの審査も不要になります。Google Workspace または Cloud Identity が必要です。
+2. **Desktop app** タイプのクライアントを作成します。デスクトップアプリではクライアントシークレットは秘密になりませんが、Google はその指定を必須としています。
+3. プロジェクトで、ユーザーに **Vertex AI User**（`roles/aiplatform.user`）を付与します。
+
+OpenCode は Google にリフレッシュトークンを要求するため、ユーザーが再度サインインするのは Google から求められた場合だけです。`gcloud` でのサインインも `command` ID として使用できます。
+
+```jsonc
+{
+  "identities": {
+    "gcloud": { "type": "command", "name": "Google Cloud", "command": ["gcloud", "auth", "print-access-token"] },
+  },
+}
+```
+
+- テスト済み：OpenCode のテストでは、ID のトークンが Application Default Credentials の代わりに Vertex 上の Gemini と Claude に届くこと、また `Authorization` ヘッダー内の `{identity:<id>}` でも同様に届くことを確認しています。
+- 未テスト：上記の OAuth クライアント、`gcloud` コマンド、Workforce Identity Federation を実際の Google Cloud で使用した場合の動作。
+
 ## AI ゲートウェイ
 
 OpenCode を会社の AI ゲートウェイ経由にし、各開発者が自分のサインインでアクセスできるようにします。OpenCode は [LiteLLM](/providers#litellm) と [Kong AI Gateway](/providers#kong-ai-gateway) を直接サポートし、それぞれのモデルの制限と機能を取得します。LiteLLM では、各ユーザーが使用できるモデルも一覧表示されます。その他の OpenAI 互換ゲートウェイは、ID を指定する[カスタムプロバイダー](/providers#gateways)として利用できます。

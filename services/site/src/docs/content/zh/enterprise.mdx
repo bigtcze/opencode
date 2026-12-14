@@ -317,6 +317,126 @@ OpenCode 只保存一次凭据，不会再次运行该命令。密钥过期后�
 
 将应用的 client ID 用作 `client_id`，并将 `openid profile email offline_access` 用作 `scope`。
 
+### Microsoft Foundry
+
+Azure OpenAI 和其他 Foundry 模型接受 Microsoft Entra ID 令牌。在 `azure` 提供商上指定一个身份后，请求会发送该身份的令牌，而不是 API 密钥或 Azure CLI 的令牌。
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "identities": {
+    "contoso": {
+      "type": "oidc",
+      "name": "Contoso",
+      "issuer": "https://login.microsoftonline.com/<tenant-id>/v2.0",
+      "client_id": "<application-id>",
+      "scope": "openid profile email offline_access https://cognitiveservices.azure.com/.default",
+      "callback_port": 51121,
+    },
+  },
+  "providers": {
+    "azure": { "identity": "contoso", "settings": { "resourceName": "contoso-ai" } },
+  },
+}
+```
+
+在 Microsoft Entra 管理中心中：
+
+1. 注册一个仅供你的租户使用的应用程序。在 **Authentication** 下，添加 **Mobile and desktop applications** 平台，将 `http://127.0.0.1:51121/callback` 添加为重定向 URI，并使用与 `callback_port` 相同的端口。
+2. 在 **API permissions** 下，添加 **Azure Cognitive Services** 的委托权限 `user_impersonation`，并授予管理员同意。
+3. 在 `issuer` 中使用租户 ID，而不是 `common` 或 `organizations`：OpenCode 会检查令牌是否来自该 issuer。
+4. 在 Azure 资源上为成员分配角色：Azure OpenAI 模型使用 **Cognitive Services OpenAI User**，其他 Foundry 模型使用 **Cognitive Services User**。
+
+要改用 Azure CLI 的登录，请将 `az` 作为 `command` 身份运行。`--query` 会将其输出转换为 OpenCode 读取的 `token` 和 `expires_at`；没有它，OpenCode 将找不到令牌。
+
+```jsonc
+{
+  "identities": {
+    "azure": {
+      "type": "command",
+      "name": "Azure CLI",
+      "command": [
+        "az",
+        "account",
+        "get-access-token",
+        "--scope",
+        "https://cognitiveservices.azure.com/.default",
+        "--query",
+        "{token:accessToken,expires_at:expires_on}",
+        "--output",
+        "json",
+      ],
+    },
+  },
+  "providers": {
+    "azure": { "identity": "azure", "settings": { "resourceName": "contoso-ai" } },
+  },
+}
+```
+
+- 使用身份时，OpenCode 不会列出你的部署，而是显示 Azure 目录，每个模型使用与其同名的部署；其他部署请在 `models` 下映射（参阅 [Azure 部署](/providers#deployments)）。
+- 已测试：OpenCode 的测试会检查该身份的令牌能否在不使用 API 密钥的情况下到达 Azure OpenAI 的 Responses 和 Chat Completions API 以及 Foundry 中的 Claude，即使已保存 Azure CLI 连接也是如此。
+- 尚未测试：上述 Entra 应用注册和 `az` 命令在真实 Azure 环境中的表现，以及 Foundry 中的 Claude 是否接受 `https://cognitiveservices.azure.com/.default` 的令牌。Azure CLI 连接为 Claude 请求的是 `https://ai.azure.com/.default`。
+
+### Vertex AI
+
+Vertex 通常无需身份。它使用 Google 的应用默认凭据登录，这已涵盖 `gcloud` 登录、服务账号和身份联合。为所有人设置项目（参阅 [Vertex](/providers#vertex)）：
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "providers": {
+    "google-vertex": { "settings": { "project": "acme-ai", "location": "global" } },
+  },
+}
+```
+
+使用 Workforce Identity Federation 时，成员通过 `gcloud` 使用你的身份提供商（例如 Okta 或 Entra ID）登录。通过 MDM 交付登录配置，然后每位成员运行：
+
+```bash
+gcloud iam workforce-pools create-login-config \
+  locations/global/workforcePools/<pool>/providers/<provider> --output-file=login.json
+gcloud auth application-default login --login-config=login.json
+```
+
+要在不使用 `gcloud` 的情况下登录，请在 `google-vertex` 上指定一个身份；请求会发送该身份的令牌，而不是应用默认凭据。Vertex 接受 Google OAuth 访问令牌，因此 Google 身份应使用 `token: "access"`。
+
+```jsonc title="/etc/opencode/opencode.json"
+{
+  "identities": {
+    "google": {
+      "type": "oidc",
+      "name": "Acme Google",
+      "issuer": "https://accounts.google.com",
+      "client_id": "<client-id>.apps.googleusercontent.com",
+      "client_secret": "<client-secret>",
+      "scope": "openid email https://www.googleapis.com/auth/cloud-platform",
+      "token": "access",
+    },
+  },
+  "providers": {
+    "google-vertex": { "identity": "google", "settings": { "project": "acme-ai", "location": "global" } },
+  },
+}
+```
+
+在 Google Cloud 控制台中：
+
+1. 在 **Google Auth Platform** 下，将受众设置为 **Internal**，这样只有你的组织可以登录，Google 也不会审核该应用。这需要 Google Workspace 或 Cloud Identity。
+2. 创建类型为 **Desktop app** 的客户端。Google 要求提供其客户端密钥，尽管它在桌面应用中并不保密。
+3. 在项目上为成员授予 **Vertex AI User**（`roles/aiplatform.user`）角色。
+
+OpenCode 会向 Google 请求刷新令牌，因此只有 Google 要求时，成员才需再次登录。`gcloud` 登录也可以作为 `command` 身份使用：
+
+```jsonc
+{
+  "identities": {
+    "gcloud": { "type": "command", "name": "Google Cloud", "command": ["gcloud", "auth", "print-access-token"] },
+  },
+}
+```
+
+- 已测试：OpenCode 的测试会检查该身份的令牌能否代替应用默认凭据到达 Vertex 上的 Gemini 和 Claude，以及 `Authorization` 标头中的 `{identity:<id>}` 能否同样做到。
+- 尚未测试：上述 OAuth 客户端、`gcloud` 命令和 Workforce Identity Federation 在真实 Google Cloud 环境中的表现。
+
 ## AI 网关
 
 让 OpenCode 通过公司的 AI 网关，并让每位开发者使用自己的登录信息进行访问。OpenCode 直接支持 [LiteLLM](/providers#litellm) 和 [Kong AI Gateway](/providers#kong-ai-gateway)，包括其模型的限制和能力；LiteLLM 还会列出每个人可使用的模型。其他 OpenAI 兼容网关可作为指定身份的[自定义提供商](/providers#gateways)使用。
