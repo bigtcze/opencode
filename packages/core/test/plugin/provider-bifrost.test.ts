@@ -232,6 +232,20 @@ const chatHooks = Effect.gen(function* () {
 })
 
 describe("BifrostPlugin", () => {
+  // Discovery can't reach the gateway, as for one that is down or a proxy before its sign-in.
+  it.effect("names the provider config lists before discovery succeeds", () =>
+    withEnv(unset, () =>
+      Effect.gen(function* () {
+        const providers = yield* Provider.Service
+        yield* configure({ bifrost: { settings: { baseURL: "http://127.0.0.1:9" } } })
+        yield* install()
+        const plugin = yield* Plugin.Service
+        yield* ConfigProviderPlugin.Plugin.effect(yield* PluginHost.make(plugin, "test"))
+        expect(yield* providers.get(providerID)).toMatchObject({ name: "Bifrost", integrationID })
+      }),
+    ),
+  )
+
   it.effect("is registered", () =>
     Effect.sync(() => expect(ProviderPlugins.map((item) => item.id)).toContain("opencode.provider.bifrost")),
   )

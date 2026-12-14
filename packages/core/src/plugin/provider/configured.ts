@@ -24,13 +24,15 @@ export function configuredAPIKey(settings: Provider.Settings | undefined) {
 
 /**
  * A provider's config across every document, as chat sees it once config's plugin applies it: settings and headers
- * merged, `env` lists joined, and the identity and package the last document names.
+ * merged, `env` lists joined, and the identity and package the last document names. `defined` says whether any
+ * document lists the provider at all.
  */
 export function foldProvider(entries: readonly Entry[], id: string) {
   const items = entries
     .filter((entry): entry is Document => entry.type === "document")
     .flatMap((entry) => (entry.info.providers?.[id] ? [entry.info.providers[id]] : []))
   return {
+    defined: items.length > 0,
     settings: foldSettings(entries, id, undefined),
     headers: items.reduce<Record<string, string> | undefined>(
       (headers, item) => Provider.mergeHeaders(headers, item.headers),

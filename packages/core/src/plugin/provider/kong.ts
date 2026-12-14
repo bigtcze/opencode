@@ -257,6 +257,13 @@ export const KongPlugin = define({
     )
 
     yield* ctx.provider.transform((editor) => {
+      // Config lists this provider, so it has a row before discovery succeeds, or while it fails, and the row shows
+      // Kong AI Gateway's name rather than the provider's ID.
+      if (configured.defined)
+        editor.update(providerID, (provider) => {
+          provider.name = "Kong AI Gateway"
+          provider.integrationID = integrationID
+        })
       const state = discovered.current
       // Configured models need Kong's package before the first discovery ends, which takes a while for a route that
       // can't be reached, so the URL from config or the environment stands in until then.

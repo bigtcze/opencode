@@ -179,6 +179,18 @@ const chatResponse = Effect.fn(function* (response: Response) {
 })
 
 describe("KongPlugin", () => {
+  // Discovery can't reach the gateway, as for one that is down or a proxy before its sign-in.
+  it.effect("names the provider config lists before discovery succeeds", () =>
+    withEnv(unset, () =>
+      Effect.gen(function* () {
+        const providers = yield* Provider.Service
+        yield* configure({ kong: { settings: { baseURL: "http://127.0.0.1:9/openai" } } })
+        yield* install({ config: true })
+        expect(yield* providers.get(providerID)).toMatchObject({ name: "Kong AI Gateway", integrationID })
+      }),
+    ),
+  )
+
   it.effect("is registered", () =>
     Effect.sync(() => expect(ProviderPlugins.map((item) => item.id)).toContain("opencode.provider.kong")),
   )

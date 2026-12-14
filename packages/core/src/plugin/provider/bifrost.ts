@@ -331,6 +331,13 @@ export const BifrostPlugin = define({
     )
 
     yield* ctx.provider.transform((editor) => {
+      // Config lists this provider, so it has a row before discovery succeeds, or while it fails, and the row shows
+      // Bifrost's name rather than the provider's ID.
+      if (configured.defined)
+        editor.update(providerID, (provider) => {
+          provider.name = "Bifrost"
+          provider.integrationID = integrationID
+        })
       const state = discovered.current
       const models = state?.models ?? []
       // Models listed in config need Bifrost's package before the first discovery ends, or after it fails, so the URL
